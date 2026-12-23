@@ -79,6 +79,18 @@ public class Data {
             }
         }
 
+        /**
+         * The cache is filled at boot, before the user unlocks the device. Without these flags
+         * only direct boot aware apps match at that point, and the rest stay missing.
+         */
+        private static boolean hasLauncherActivity(PackageManager pm, String pkgName) {
+            Intent intent = new Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setPackage(pkgName);
+            return !pm.queryIntentActivities(intent, PackageManager.MATCH_DIRECT_BOOT_AWARE
+                    | PackageManager.MATCH_DIRECT_BOOT_UNAWARE).isEmpty();
+        }
+
         public static synchronized void init(Context ctx) {
 
             if (receiver != null) return;
@@ -114,7 +126,7 @@ public class Data {
 
                         int pkgFlags = pkg.applicationInfo.flags;
                         if (pkg.requestedPermissions == null) continue;
-                        if (pm.getLaunchIntentForPackage(pkg.packageName) == null) continue;
+                        if (!hasLauncherActivity(pm, pkg.packageName)) continue;
                         if ((pkgFlags & ApplicationInfo.FLAG_INSTALLED) == 0
                                 || (pkgFlags & ApplicationInfo.FLAG_PERSISTENT) != 0) continue;
                         for (String perm : pkg.requestedPermissions) {
@@ -245,7 +257,7 @@ public class Data {
 
             int pkgFlags = info.flags;
             if (pkgInfo.requestedPermissions == null) return;
-            if (pm.getLaunchIntentForPackage(pkgName) == null) return;
+            if (!hasLauncherActivity(pm, pkgName)) return;
             if ((pkgFlags & ApplicationInfo.FLAG_INSTALLED) == 0
                     || (pkgFlags & ApplicationInfo.FLAG_PERSISTENT) != 0) return;
             for (String perm : pkgInfo.requestedPermissions) {
